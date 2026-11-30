@@ -30,13 +30,24 @@ const app = express();
 
 const upload = multer({ dest: "uploads/", limits: {
     files: 1,
-    fileSize: 750 * 1024 * 1024, // 750 MB for now. TODO: move to env variable
+    fileSize: parseInt(process.env.MAX_FILE_SIZE || "750") * 1024 * 1024, // 750 MB for now. TODO: move to env variable
 } });
+
 app.set("view engine", "ejs");
 
 function getStaticPath(filepath) {
     // yes this is not proper way to do things in express
     return path.join(process.cwd(), "static", filepath);
+}
+
+const validChars = new Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_");
+function checkIsValidSlug(slug) {
+    for(let char of slug) {
+        if(!validChars.has(char)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 app.get("/", (req, res) => {
@@ -84,8 +95,18 @@ app.post("/upload", upload.single("video"), async (req, res) => {
     })
     res.write("video uploaded...processing will begin shortly.\n");
 
-    // gen video id
-    const vid = nanoid();
+    
+    // gen video id or use custom slug.
+    const vid = req.body.customSlug || nanoid();
+    if(await checkVideoID(vid)) {
+        res.write("ERROR: video id already exists. please try again with a different custom slug.\n");
+        res.end();
+    }
+    if(!checkIsValidSlug(vid)) {
+        res.write("ERROR: invalid custom slug. please use only alphanumeric characters, hyphens, and underscores.\n");
+        res.end();
+    }
+
     const videoDest = path.join(process.cwd(), "outputs", vid);
     const videoSize = req.file.size;
     await fs.promises.mkdir(videoDest);

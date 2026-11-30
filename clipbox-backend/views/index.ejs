@@ -8,17 +8,23 @@
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
-        <h1>Upload a clip</h1>
-        <form action = "/upload" method = "POST" enctype = "multipart/form-data">
-            <input type = "file" name = "video" accept="video/*" /> <br />
-            <!-- https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/file -->
-            <% if (isPasswordProtected) { %>
-                <small>This server requires a password to upload. If the password is not required, leave the field blank. </small><br />
-                <label for = "password-input">Password:</label>
-                <input type = "password" name="password" id = "password-input" /> <br />
-            <% } %>
-            <input type = "submit" value = "Upload Video"></button>
-        </form>
+        <main id="main-content upload-view">
+            <h1>Upload a clip</h1>
+            <form action = "/upload" method = "POST" enctype = "multipart/form-data">
+                <input type = "file" name = "video" accept="video/*" /> <br />
+                <!-- https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/file -->
+                
+                <label for="customSlug">Custom Slug:</label>
+                <input type="text" name="customSlug" placeholder="leave empty to auto-generate a slug" /> <br />
+                
+                <% if (isPasswordProtected) { %>
+                    <small>This server requires a password to upload. If the password is not required, leave the field blank. </small><br />
+                    <label for = "password-input">Password:</label>
+                    <input type = "password" name="password" id = "password-input" /> <br />
+                <% } %>
+                <input type = "submit" value = "Upload Video"></button>
+            </form>
+        </main>
         <script src="app.js"></script>
     </body>
 </html>

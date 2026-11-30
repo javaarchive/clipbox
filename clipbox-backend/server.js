@@ -2,7 +2,9 @@ import express from "express";
 import multer from "multer";
 import path from "path";
 import os from "os";
-import fs from "os";
+import fs from "fs";
+import child_process from "child_process";
+import util from "util";
 
 import { nanoid } from "nanoid";
 
@@ -34,7 +36,21 @@ app.get("/", (req, res) => {
     );
 });
 
-app.use("/", express.static(getStaticPath("."))); // 404 makes it go to the other handlers anyways);
+app.use("/", express.static("static")); // 404 makes it go to the other handlers anyways);
+const execFileAsync = util.promisify(child_process.execFile);
+
+export async function ffprobe(filePath) {
+    // get and parse a json object of video info from ffprobe
+    const output = await execFileAsync(process.env.FFPROBE_BIN || "ffprobe", [
+        // https://stackoverflow.com/questions/7708373/get-ffmpeg-information-in-friendly-way
+        "-v", "quiet", // dont want other non json stuff in your stdout.
+        "-print_format", "json",
+        "-show_format",
+        "-show_streams",
+        filePath
+    ]);
+    return JSON.parse(output.stdout);
+}
 
 app.post("/upload", upload.single("video"), async (req, res) => {
     // req.body contains all the non-file form fields.
@@ -47,19 +63,111 @@ app.post("/upload", upload.single("video"), async (req, res) => {
         }
     } 
     
-    console.log("New video uploaded...");
+    console.log("New video uploaded...", req.file.path);
     // we need to respond here.
     // to make this work without js we're going to like abuse streaming html so we write some html and the browser will display it but we don't close the connection.
     // see https://dev.to/devsmitra/streaming-html-the-performance-hack-nobody-talks-about-222k
-    res.write("<p>video uploaded...processing will begin shortly.</p>");
+    // we will write non-html aka text/plain so line breaks work easily without having to spam <br />
+    res.writeHead(200, "", {
+        // these headers are required to stop "lag" for 5 secs while the browser tries to figure out.
+        "content-type": "text/plain; charset=utf-8",
+        "x-content-type-options": "nosniff" // do not let any other alt content type interpetations. the browser MUST look at this like a text file?
+    })
+    res.write("video uploaded...processing will begin shortly.\n");
 
     // gen video id
     const vid = nanoid();
     const videoDest = path.join(process.cwd(), "outputs", vid);
+    const videoSize = req.file.size;
+    await fs.promises.mkdir(videoDest);
 
     // handle the file.
+    // it turns out fluent-ffmpeg died a year ago and i didn't notice so we're going to have raw ffmpeg this.
+
+    const videoData = await ffprobe(req.file.path);
+    await fs.promises.writeFile("debug.json", JSON.stringify(videoData, null, 4));
+
+    const formatData = videoData.format;
+    if(!formatData) {
+        res.write("could not get video format data. is your video valid?\n");
+        res.end();
+        return;
+    }
+
+    const durationSecs = parseFloat(formatData.duration);
+    const bitrateMbps = parseFloat(formatData.bit_rate) / (1024 * 1024); // in mbps
+
+    res.write(`video duration: ${durationSecs} seconds bitrate: ${bitrateMbps} mbps\n`);
+
+    // we reencode the file and use the hls container which splits chunks of the video into ts files (not to be confused with TypeScript, common misconception)
+    // this is useful because on mobile data you don't want to buffer the whole 3 minutes of some video.
+    const hlsProcess = child_process.spawn(process.env.FFMPEG_BIN || "ffmpeg", [
+        "-i", req.file.path,
+        "-c:v", "libx264", // use h264 codec (kinda old but highly compatible)
+        "-preset", "veryfast", // TODO: allow customizing this,
+        "-c:a", "aac", // use aac codec for audio
+        "-b:a", "128k",
+        // https://www.mux.com/articles/how-to-convert-mp4-to-hls-format-with-ffmpeg-a-step-by-step-guide
+        "-f", "hls",
+        "-hls_time", "5", // 5 seconds per chunk
+        "-hls_playlist_type", "vod", // format thing, hls can be used for livestreams but we are not live
+        "-hls_segment_filename", path.join(videoDest, "chunk_%05d.ts"), // segment files
+        "-progress", "pipe:1", // https://ffmpeg.org/ffmpeg.html#:~:text=%2Dprogress%20url%20(global) recv progress info in stdout.
+        "-threads", "2",
+        path.join(videoDest, "playlist.m3u8")
+    ]);
+
+    // for debug, we show less technical info to the end user.
+    /*hlsProcess.stdout.pipe(res, {
+        end: false
+    });*/
+
+    let startMs = Date.now();
+
+    hlsProcess.stdout.on("data", (data) => {
+        console.log(JSON.stringify(data.toString("utf8")));
+        let parsed = {};
+        for(let line of data.toString("utf8").split("\n")) {
+            if(line.length == 0) continue;
+            const split = line.split("=");
+            
+            if(split.length !== 2) {
+                console.warn("malformed progress line: " + line);
+            } else {
+                parsed[split[0]] = split[1];
+            }
+        }
+        // IMPORTANT: the ms here stands for microseconds NOT milliseconds and is misleading.
+        if(parsed.out_time_ms) {
+            const outTimeMs = parseInt(parsed.out_time_ms);
+            const progress = outTimeMs / (durationSecs * 1000 * 1000);
+            const elapsedTime = (Date.now() - startMs) / 1000;
+            const etaRemainingSeconds = (elapsedTime / progress) - elapsedTime;
+            const etaString = `${Math.floor(etaRemainingSeconds / 60)}m ${Math.floor(etaRemainingSeconds % 60)}s`;
+            res.write(`processing progress: ${Math.ceil(progress * 100)}% (ETA: ${etaString})\n`);
+        }
+    });
+
+    hlsProcess.stderr.pipe(process.stderr); // see ffmpeg progress in console for debug.
+    hlsProcess.on("exit", (code) => {
+        if(code != 0) {
+            console.error("ffmpeg exited with code " + code);
+            res.write("something went wrong and we werne't able to process your video. please try again perhaps?\n");
+        } else {
+            res.write("video processed successfully!\n");
+        }
+        res.write(`encoding process exited with code ${code}\n`);
+        res.end();
+    });
     
 });
+
+app.get("/upload", (req, res) => {
+    // doesn't accept GET requests
+    res.redirect("/");
+});
+
+app.use("/videos", express.static("outputs"));
 
 app.post("/password-check", (req, res) => {
     if(process.env.PASSWORD) {
@@ -71,8 +179,6 @@ app.post("/password-check", (req, res) => {
     } else {
         res.status(200).send("No password required.");
     }
-
-    res.end();
 });
 
 const listenPort = parseInt(process.env.PORT || 3000); // tech parseInt will be happy to take an int alr so this sketchy type situation is OK!

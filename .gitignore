@@ -152,3 +152,5 @@ vite.config.ts.timestamp-*
 uploads/
 # processed outputs
 outputs/
+
+debug.json

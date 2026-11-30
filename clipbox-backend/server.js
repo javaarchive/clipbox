@@ -140,8 +140,9 @@ app.post("/upload", upload.single("video"), async (req, res) => {
     const startMs = Date.now();
 
     hlsProcess.stdout.on("data", (data) => {
-        console.log(JSON.stringify(data.toString("utf8")));
+        // console.log(JSON.stringify(data.toString("utf8")));
         let parsed = {};
+        // parsed prop=nunber progress reports from ffmpeg
         for(let line of data.toString("utf8").split("\n")) {
             if(line.length == 0) continue;
             const split = line.split("=");
@@ -179,6 +180,17 @@ app.post("/upload", upload.single("video"), async (req, res) => {
     
 });
 
+async function checkVideoID(id) {
+    if(!id) return false;
+    try {
+        const videoMetaPath = path.join(process.cwd(), "outputs", id, "video_meta.json");
+        await fs.promises.access(videoMetaPath, fs.constants.R_OK);
+        return true;
+    } catch (ex) {
+        return false;
+    }
+}
+
 app.get("/upload", (req, res) => {
     // doesn't accept GET requests
     res.redirect("/");
@@ -189,10 +201,9 @@ app.get("/upload", (req, res) => {
 app.get("/video/raw/:id.mp4", async (req, res) => {
     const vid = req.params.id;
     const videoPath = path.join(process.cwd(), "outputs", vid, "video.mp4");
-    try {
-        await fs.promises.access(videoPath, fs.constants.R_OK);
+    if(await checkVideoID(vid)) {
         res.sendFile(videoPath);
-    } catch (ex) {
+    } else {
         res.status(404).send("Video not found.");
     }
 });
@@ -203,6 +214,10 @@ app.get("/watch/:id/video.mp4", async (req, res) => {
 });
 
 app.get("/watch/:id/", async (req, res) => {
+    if(!(await checkVideoID(req.params.id))) {
+        res.status(404).send("Video not found.");
+        return;
+    }
     res.sendFile(getStaticPath("watch.html"));
 });
 
@@ -211,6 +226,10 @@ app.get("/watch/:id", async (req, res) => {
 });
 
 app.get("/watch/:id/delete/:secret/", async (req, res) => {
+    if(!(await checkVideoID(req.params.id))) {
+        res.status(404).send("Video not found.");
+        return;
+    }
     res.sendFile(getStaticPath("delete.html"));
 });
 
@@ -219,8 +238,24 @@ app.post("/watch/:id/delete/:secret/", async (req, res) => {
     const videoMetaPath = path.join(process.cwd(), "outputs", vid, "video_meta.json");
     const deleteSecret = req.params.secret;
     // check secret
+    try {
+        const videoMeta = JSON.parse(await fs.promises.readFile(videoMetaPath, "utf8"));
+        if(videoMeta.deleteSecret !== deleteSecret) {
+            res.status(401).send("Incorrect delete secret.");
+            return;
+        }
+
+        // commence deletion
+        await fs.promises.rm(path.join(process.cwd(), "outputs", vid), { recursive: true, force: true });
+        res.send("Video deleted from system successfully. This video will no longer be viewable.");
+        console.log(`Video ${vid} deleted from system.`);
+    } catch (ex) {
+        res.status(404).send("Video not found.");
+        return;
+    }
 });
 
+// for future password check qol
 app.post("/password-check", (req, res) => {
     if(process.env.PASSWORD) {
         if(req.body.password === process.env.PASSWORD) {

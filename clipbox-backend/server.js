@@ -6,7 +6,12 @@ import fs from "fs";
 import child_process from "child_process";
 import util from "util";
 
+import { config } from "dotenv";
+
 import { nanoid } from "nanoid";
+
+// load env vars from .env if it exists
+config();
 
 function ensureFolderExists(name) {
     const folderPath = path.join(process.cwd(), name);

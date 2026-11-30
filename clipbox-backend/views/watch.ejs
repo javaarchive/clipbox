@@ -6,15 +6,15 @@
         <title>Clipbox: Watch</title>
         <meta property="og:site_name" content="Clipbox">
         <meta property="og:title" content="Watch Clip">
-        <meta property="og:description" content="a clip was shared to you via Clipbox by a user.">
+        <meta property="og:description" content="a clip was shared to you via Clipbox by a user. uploaded at <%= uploadTimeStr %>">
         <meta property="og:type" content="video.other">
-        <!-- TODO this doesn't work anyways because OpenGraph spec requires abs urls. -->
-        <meta property="og:video" content="video.mp4">
+        <meta property="og:url" content="<%= origin %>/watch/<%= videoID %>">
+        <meta property="og:video" content="<%= origin %>/video/raw/<%= videoID %>.mp4">
         <meta property="og:video:type" content="video/mp4">
     </head>
     <body>
-        <video width="100%" height="auto" controls>
-            <source src="video.mp4" type="video/mp4">
+        <video width="100%" id="main-video" height="auto" controls>
+            <source src="/video/raw/<%= videoID %>.mp4" type="video/mp4">
         </video>
         <p>The above content is user uploaded and the site owner is not responsible for the uploaded content.</p>
     </body>

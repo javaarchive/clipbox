@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>Clipbox: Confirm Delete Video?</title>
+        <link rel="stylesheet" href="/style.css">
+    </head>
+    <body>
+        <main id="main-content delete-confirm">
+            <h1>Delete video?</h1>
+            <p>
+                You will be deleting <a href="/watch/<%= videoID %>">this video</a>. This action cannot be reversed after you click the button below.
+            </p>
+            <form method = "POST" action = "/watch/<%= videoID %>/delete/<%= deleteSecret %>">
+                <input type = "submit" name="confirm" value = "Delete Video" />
+            </form>
+
+        </main>
+    </body>
+</html>

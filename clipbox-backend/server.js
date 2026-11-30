@@ -22,10 +22,12 @@ ensureFolderExists("outputs");
 const SERVER_ORIGIN = process.env.SERVER_ORIGIN || "http://0.0.0.0:3000";
 
 const app = express();
+
 const upload = multer({ dest: "uploads/", limits: {
     files: 1,
     fileSize: 750 * 1024 * 1024, // 750 MB for now. TODO: move to env variable
 } });
+app.set("view engine", "ejs");
 
 function getStaticPath(filepath) {
     // yes this is not proper way to do things in express
@@ -33,9 +35,9 @@ function getStaticPath(filepath) {
 }
 
 app.get("/", (req, res) => {
-    res.sendFile(
-        getStaticPath("index.html")
-    );
+    res.render("index", {
+        isPasswordProtected: process.env.PASSWORD ? true : false
+    })
 });
 
 app.use("/", express.static("static")); // 404 makes it go to the other handlers anyways);
@@ -213,36 +215,36 @@ app.get("/watch/:id/video.mp4", async (req, res) => {
     res.redirect(`/video/raw/${vid}.mp4`);
 });
 
-// in order for our relative path html to work we must have trailing slash urls
-// so we redirect on the server side
-// it's cursed but like I'm trying to use minimal client side javascript for this.
 app.get("/watch/:id", async (req, res, next) => {
-    console.log("nontrailing slash watch request for id: " + req.params.id + " " + req.path);
-    if(req.path.endsWith("/")) {
-        next();
-        return;
-    }
-    res.redirect(`/watch/${req.params.id}/`);
-});
-
-app.get("/watch/:id/", async (req, res) => {
     console.log("watch request for id: " + req.params.id);
     if(!(await checkVideoID(req.params.id))) {
         res.status(404).send("Video not found.");
         return;
     }
-    res.sendFile(getStaticPath("watch.html"));
+    const videoMeta = JSON.parse(await fs.promises.readFile(path.join(process.cwd(), "outputs", req.params.id, "video_meta.json"), "utf8"));
+    // Render the watch page
+    res.render("watch", {
+        videoID: req.params.id,
+        origin: SERVER_ORIGIN,
+        videoMeta: videoMeta,
+        // this is kinda troll because it depends on the server timezone.
+        // TODO: allow setting via env variable.
+        uploadTimeStr: (new Date(videoMeta.uploadTime)).toString()
+    });
 });
 
-app.get("/watch/:id/delete/:secret/", async (req, res) => {
+app.get("/watch/:id/delete/:secret", async (req, res) => {
     if(!(await checkVideoID(req.params.id))) {
         res.status(404).send("Video not found.");
         return;
     }
-    res.sendFile(getStaticPath("delete.html"));
+    res.render("delete", {
+        videoID: req.params.id,
+        deleteSecret: req.params.secret
+    });
 });
 
-app.post("/watch/:id/delete/:secret/", async (req, res) => {
+app.post("/watch/:id/delete/:secret", async (req, res) => {
     const vid = req.params.id;
     const videoMetaPath = path.join(process.cwd(), "outputs", vid, "video_meta.json");
     const deleteSecret = req.params.secret;

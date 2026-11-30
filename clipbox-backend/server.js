@@ -213,16 +213,25 @@ app.get("/watch/:id/video.mp4", async (req, res) => {
     res.redirect(`/video/raw/${vid}.mp4`);
 });
 
+// in order for our relative path html to work we must have trailing slash urls
+// so we redirect on the server side
+// it's cursed but like I'm trying to use minimal client side javascript for this.
+app.get("/watch/:id", async (req, res, next) => {
+    console.log("nontrailing slash watch request for id: " + req.params.id + " " + req.path);
+    if(req.path.endsWith("/")) {
+        next();
+        return;
+    }
+    res.redirect(`/watch/${req.params.id}/`);
+});
+
 app.get("/watch/:id/", async (req, res) => {
+    console.log("watch request for id: " + req.params.id);
     if(!(await checkVideoID(req.params.id))) {
         res.status(404).send("Video not found.");
         return;
     }
     res.sendFile(getStaticPath("watch.html"));
-});
-
-app.get("/watch/:id", async (req, res) => {
-    res.redirect(`/watch/${req.params.id}/`);
 });
 
 app.get("/watch/:id/delete/:secret/", async (req, res) => {

@@ -1,6 +1,6 @@
 # clipbox
 
-my final cs 193 project is a server to handle serving my large media files to friend's on social media.
+the "*oops I speedran the project last minute and lost points*" edition of my final cs 193 project is a server to handle serving my large media files to friend's on social media.
 
 ## The Problem
 
@@ -29,6 +29,8 @@ cd clipbox
 cd clipbox-backend
 npm install
 ```
+
+for now there's not much point putting a sep folder for the frontend, so I'm just going to like yoink html files in some folder
 
 ## Usage
 

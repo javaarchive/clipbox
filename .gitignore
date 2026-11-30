@@ -147,3 +147,8 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# we don't want to serve WIP uploads anyways.
+uploads/
+# processed outputs
+outputs/

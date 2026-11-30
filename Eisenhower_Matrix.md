@@ -1,4 +1,3 @@
-
 | Urgent | Not Urgent |  |
 | :---- | :---- | :---- |
 | **Important** | **Do \- (Your MVP)**  endpoint that encodes a video and returns status (prob use sse) frontend that allows POSTING to the endpoint page per video uploaded. | **Schedule \- (For V2.0+)**  enhance browser support customisable urls |

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <h1>Upload a clip</h1>
+        <form action = "/upload" method = "POST" enctype = "multipart/form-data">
+            <input type = "file" name = "video" accept="video/*" /> <br />
+            <!-- https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/file -->
+            <small>This server may require a password to upload. If the password is not required, leave the field blank. </small><br />
+            <label for = "password-input">Password:</label>
+            <input type = "password" name="password" id = "password-input" /> <br />
+            <input type = "submit" value = "Upload Video"></button>
+        </form>
+        <script src="app.js"></script>
+    </body>
+</html>

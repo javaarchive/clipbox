@@ -19,6 +19,8 @@ function ensureFolderExists(name) {
 ensureFolderExists("uploads");
 ensureFolderExists("outputs");
 
+const SERVER_ORIGIN = process.env.SERVER_ORIGIN || "http://0.0.0.0:3000";
+
 const app = express();
 const upload = multer({ dest: "uploads/", limits: {
     files: 1,
@@ -81,6 +83,19 @@ app.post("/upload", upload.single("video"), async (req, res) => {
     const videoSize = req.file.size;
     await fs.promises.mkdir(videoDest);
 
+    // generate delete secret
+    const deleteSecret = nanoid();
+    // we just yeet video metadata in the video dir
+    await fs.promises.writeFile(path.join(videoDest, "video_meta.json"), JSON.stringify({
+        deleteSecret,
+        size: videoSize,
+        uploadTime: Date.now(),
+        id: vid
+    }));
+
+    res.write("If at any point you want to delete the video you just uploaded, please save the following link:\n");
+    res.write(`${SERVER_ORIGIN}/watch/${vid}/delete/${deleteSecret}/\n`);
+
     // handle the file.
     // it turns out fluent-ffmpeg died a year ago and i didn't notice so we're going to have raw ffmpeg this.
 
@@ -104,17 +119,17 @@ app.post("/upload", upload.single("video"), async (req, res) => {
     const hlsProcess = child_process.spawn(process.env.FFMPEG_BIN || "ffmpeg", [
         "-i", req.file.path,
         "-c:v", "libx264", // use h264 codec (kinda old but highly compatible)
+        "-pix_fmt", "yuv420p", // ensure not obscure pixel format. this forces 4:2:0 but surely no one is uploading 4:4:4 so this is largely useless.
         "-preset", "veryfast", // TODO: allow customizing this,
         "-c:a", "aac", // use aac codec for audio
         "-b:a", "128k",
         // https://www.mux.com/articles/how-to-convert-mp4-to-hls-format-with-ffmpeg-a-step-by-step-guide
-        "-f", "hls",
-        "-hls_time", "5", // 5 seconds per chunk
-        "-hls_playlist_type", "vod", // format thing, hls can be used for livestreams but we are not live
-        "-hls_segment_filename", path.join(videoDest, "chunk_%05d.ts"), // segment files
+        "-f", "mp4",
+        // optimize video: I believe this moves the moov atom earlier which is useful when ot all of the video is downloaded.
+        "-movflags", "+faststart",
         "-progress", "pipe:1", // https://ffmpeg.org/ffmpeg.html#:~:text=%2Dprogress%20url%20(global) recv progress info in stdout.
-        "-threads", "2",
-        path.join(videoDest, "playlist.m3u8")
+        "-threads", process.env.FFMPEG_THREADS || "2", // to save all my laptop cpu cores from being used up.
+        path.join(videoDest, "video.mp4")
     ]);
 
     // for debug, we show less technical info to the end user.
@@ -122,7 +137,7 @@ app.post("/upload", upload.single("video"), async (req, res) => {
         end: false
     });*/
 
-    let startMs = Date.now();
+    const startMs = Date.now();
 
     hlsProcess.stdout.on("data", (data) => {
         console.log(JSON.stringify(data.toString("utf8")));
@@ -155,6 +170,8 @@ app.post("/upload", upload.single("video"), async (req, res) => {
             res.write("something went wrong and we werne't able to process your video. please try again perhaps?\n");
         } else {
             res.write("video processed successfully!\n");
+            res.write(`your video can be played at ${SERVER_ORIGIN}/watch/${vid}\n`);
+            res.write(`direct link is: ${SERVER_ORIGIN}/video/raw/${vid}.mp4\n`);
         }
         res.write(`encoding process exited with code ${code}\n`);
         res.end();
@@ -167,7 +184,42 @@ app.get("/upload", (req, res) => {
     res.redirect("/");
 });
 
-app.use("/videos", express.static("outputs"));
+// old endpoint for when I impled this with hls
+// app.use("/videos", express.static("outputs"));
+app.get("/video/raw/:id.mp4", async (req, res) => {
+    const vid = req.params.id;
+    const videoPath = path.join(process.cwd(), "outputs", vid, "video.mp4");
+    try {
+        await fs.promises.access(videoPath, fs.constants.R_OK);
+        res.sendFile(videoPath);
+    } catch (ex) {
+        res.status(404).send("Video not found.");
+    }
+});
+
+app.get("/watch/:id/video.mp4", async (req, res) => {
+    const vid = req.params.id;
+    res.redirect(`/video/raw/${vid}.mp4`);
+});
+
+app.get("/watch/:id/", async (req, res) => {
+    res.sendFile(getStaticPath("watch.html"));
+});
+
+app.get("/watch/:id", async (req, res) => {
+    res.redirect(`/watch/${req.params.id}/`);
+});
+
+app.get("/watch/:id/delete/:secret/", async (req, res) => {
+    res.sendFile(getStaticPath("delete.html"));
+});
+
+app.post("/watch/:id/delete/:secret/", async (req, res) => {
+    const vid = req.params.id;
+    const videoMetaPath = path.join(process.cwd(), "outputs", vid, "video_meta.json");
+    const deleteSecret = req.params.secret;
+    // check secret
+});
 
 app.post("/password-check", (req, res) => {
     if(process.env.PASSWORD) {

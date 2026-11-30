@@ -30,7 +30,9 @@ cd clipbox-backend
 npm install
 ```
 
-for now there's not much point putting a sep folder for the frontend, so I'm just going to like yoink html files in some folder
+for now there's not much point putting a sep folder for the frontend, so I'm just going to like yoink html files in some folder.
+
+additionally you need ffmpeg installed and on your `PATH`, you should be able to find out for your OS, typically `ffmpeg` in a package manager should do the trick.
 
 ## Usage
 

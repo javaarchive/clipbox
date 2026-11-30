@@ -308,6 +308,6 @@ app.post("/password-check", (req, res) => {
 const listenPort = parseInt(process.env.PORT || 3000); // tech parseInt will be happy to take an int alr so this sketchy type situation is OK!
 app.listen(
     listenPort, () => {
-        console.log("Server is running. http://0.0.0.0:" + listenPort);
+        console.log("Server is running. http://0.0.0.0:" + listenPort + " or origin: " + SERVER_ORIGIN);
     }   
 )

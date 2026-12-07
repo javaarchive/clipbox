@@ -1,8 +1,7 @@
 # this is a base dockerfile, I'd suggest modifying this to work with reverse proxy.
 services:
   clipbox-backend:
-    build:
-      context: .
+    build: .
     restart: unless-stopped
     init: true
     ports:

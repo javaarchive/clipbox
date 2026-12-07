@@ -151,7 +151,7 @@ app.post("/upload", upload.single("video"), async (req, res) => {
         "-c:v", "libx264", // use h264 codec (kinda old but highly compatible)
         "-pix_fmt", "yuv420p", // ensure not obscure pixel format. this forces 4:2:0 but surely no one is uploading 4:4:4 so this is largely useless.
         "-preset", "veryfast", // TODO: allow customizing this,
-        "--tune", "film",
+        "-tune", "film",
         "-c:a", "aac", // use aac codec for audio
         "-b:a", "128k",
         // https://www.mux.com/articles/how-to-convert-mp4-to-hls-format-with-ffmpeg-a-step-by-step-guide

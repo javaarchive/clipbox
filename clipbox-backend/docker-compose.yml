@@ -9,6 +9,7 @@ services:
     env_file:
       - .env
     volumes:
+      # you'll need to chown -R 1000:1000 ./uploads (and do the same for outputs)
       - ./uploads:/app/uploads
       - ./outputs:/app/outputs
 

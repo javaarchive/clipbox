@@ -57,6 +57,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/", express.static("static")); // 404 makes it go to the other handlers anyways);
+app.use("/", express.static("custom"));
 const execFileAsync = util.promisify(child_process.execFile);
 
 export async function ffprobe(filePath) {

@@ -146,9 +146,12 @@ app.post("/upload", upload.single("video"), async (req, res) => {
     // this is useful because on mobile data you don't want to buffer the whole 3 minutes of some video.
     const hlsProcess = child_process.spawn(process.env.FFMPEG_BIN || "ffmpeg", [
         "-i", req.file.path,
+        // strip meta
+        "-map_metadata", "-1",
         "-c:v", "libx264", // use h264 codec (kinda old but highly compatible)
         "-pix_fmt", "yuv420p", // ensure not obscure pixel format. this forces 4:2:0 but surely no one is uploading 4:4:4 so this is largely useless.
         "-preset", "veryfast", // TODO: allow customizing this,
+        "--tune", "film",
         "-c:a", "aac", // use aac codec for audio
         "-b:a", "128k",
         // https://www.mux.com/articles/how-to-convert-mp4-to-hls-format-with-ffmpeg-a-step-by-step-guide

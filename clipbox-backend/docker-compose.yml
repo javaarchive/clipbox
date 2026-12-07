@@ -1,0 +1,19 @@
+# this is a base dockerfile, I'd suggest modifying this to work with reverse proxy.
+services:
+  clipbox-backend:
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    volumes:
+      - ./uploads:/app/uploads
+      - ./outputs:/app/outputs
+
+# alternatively if you like volumes.
+#volumes:
+#  uploads:
+#  outputs:
